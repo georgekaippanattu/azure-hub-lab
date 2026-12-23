@@ -1,0 +1,36 @@
+#!/usr/sbin/nft -f
+# The hub firewall. The same file runs in the local lab and on the Azure firewall VM.
+# Everything is blocked unless a line below allows it.
+flush ruleset
+
+define OFFICE = 192.168.50.0/24
+define APP    = 10.20.0.0/16
+define TEST   = 10.30.0.0/16
+define INSIDE = { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 }
+
+table inet hub {
+  chain forward {
+    type filter hook forward priority filter; policy drop;
+    ct state established,related accept comment "replies to allowed traffic"
+    ct state invalid drop
+    ip saddr $OFFICE ip daddr { $APP, $TEST } tcp dport 80 accept comment "office to web apps"
+    ip saddr $OFFICE ip daddr { $APP, $TEST } icmp type echo-request accept comment "office ping"
+    ip saddr { $APP, $TEST } ip daddr != $INSIDE tcp dport 443 accept comment "apps to internet, https only"
+    counter comment "everything else is dropped"
+  }
+  chain input {
+    type filter hook input priority filter; policy drop;
+    iif "lo" accept
+    ct state established,related accept
+    icmp type echo-request ip saddr $INSIDE accept
+    ip saddr $INSIDE meta l4proto { tcp, udp } th dport 53 accept comment "DNS"
+    udp dport 68 accept comment "DHCP replies"
+  }
+}
+
+table ip nat {
+  chain postrouting {
+    type nat hook postrouting priority srcnat;
+    ip saddr { $APP, $TEST } ip daddr != $INSIDE masquerade comment "one public address for all spokes"
+  }
+}

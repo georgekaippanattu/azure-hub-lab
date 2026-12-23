@@ -1,0 +1,20 @@
+#cloud-config
+write_files:
+  - path: /srv/web/index.html
+    content: |
+      APP_NAME
+  - path: /etc/systemd/system/web.service
+    content: |
+      [Unit]
+      After=network-online.target
+      Wants=network-online.target
+      [Service]
+      ExecStart=/usr/bin/python3 -m http.server 80 -d /srv/web
+      DynamicUser=yes
+      AmbientCapabilities=CAP_NET_BIND_SERVICE
+      Restart=always
+      [Install]
+      WantedBy=multi-user.target
+runcmd:
+  - systemctl daemon-reload
+  - systemctl enable --now web

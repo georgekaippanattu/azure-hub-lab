@@ -1,0 +1,6 @@
+{
+  "analyzers": { "core": { "rules": {
+    "adminusername-should-not-be-literal": { "level": "off" },
+    "use-secure-value-for-secure-inputs": { "level": "off" }
+  } } }
+}

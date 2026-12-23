@@ -1,0 +1,4 @@
+.lab/
+scores.csv
+__pycache__/
+.pytest_cache/

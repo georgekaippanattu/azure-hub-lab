@@ -1,0 +1,45 @@
+#cloud-config
+# The office end of the VPN. Settings must match ipsecPolicies in main.bicep.
+package_update: true
+packages: [charon-systemd, strongswan-swanctl]
+write_files:
+  - path: /etc/swanctl/conf.d/azure.conf
+    permissions: "0600"
+    content: |
+      connections {
+        azure {
+          version = 2
+          remote_addrs = GATEWAY_IP
+          proposals = aes256-sha256-modp2048
+          dpd_delay = 30s
+          keyingtries = 0      # keep trying: the gateway takes much longer to start than this machine
+          local {
+            auth = psk
+            id = OFFICE_IP
+          }
+          remote {
+            auth = psk
+            id = GATEWAY_IP
+          }
+          children {
+            hub {
+              local_ts = 192.168.50.0/24
+              remote_ts = 10.0.0.0/8
+              esp_proposals = aes256gcm16-modp2048
+              start_action = start
+              close_action = start
+              dpd_action = restart
+            }
+          }
+        }
+      }
+      secrets {
+        ike-azure {
+          id = GATEWAY_IP
+          secret = "SHARED_KEY"
+        }
+      }
+runcmd:
+  - systemctl enable strongswan
+  - systemctl restart strongswan
+  - swanctl --load-all
