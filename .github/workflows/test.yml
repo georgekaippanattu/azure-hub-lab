@@ -6,7 +6,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: sudo apt-get update && sudo apt-get install -y nftables wireguard-tools dnsmasq-base python3-pytest
       - run: sudo python3 -m pytest -q
       - run: az bicep build --file azure/main.bicep --stdout > /dev/null

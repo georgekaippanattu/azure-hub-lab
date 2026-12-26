@@ -90,10 +90,8 @@ def vpn_side(machine: str, keys: dict, me: str, peer: str, endpoint: str, networ
               f"mkdir -p {RUN}/wg-{machine} /var/run/wireguard && mount --bind {RUN}/wg-{machine} "
               f"/var/run/wireguard && exec wireguard-go -f vpn0")
         wait(lambda: (RUN / f"wg-{machine}" / "vpn0.sock").exists(), "the VPN program")
-    f = RUN / f"{machine}.key"
-    f.touch(mode=0o600)
-    f.write_text(keys[me][0])
-    wg(machine, f"set vpn0 listen-port 51820 private-key {f} peer {keys[peer][1]} "
+    use_key(machine, keys[me][0])
+    wg(machine, f"set vpn0 listen-port 51820 peer {keys[peer][1]} "
                 f"endpoint {endpoint}:51820 allowed-ips {networks} persistent-keepalive 5")
     sh(f"ip -n lab-{machine} link set vpn0 mtu 1380 up")
     for n in networks.split(","):
@@ -105,6 +103,17 @@ def wg(machine: str, cmd: str, check: bool = True) -> subprocess.CompletedProces
     if own.exists():        # the wireguard-go fallback
         return on(machine, f"unshare -m sh -c 'mount --bind {own} /var/run/wireguard && wg {cmd}'", check)
     return on(machine, f"wg {cmd}", check)
+
+
+def use_key(machine: str, private: str) -> None:
+    # Newer Ubuntu only lets wg read keys in /etc/wireguard. "ip netns exec" shows each machine
+    # its own copy of that folder, so any real keys on this computer stay out of sight.
+    f = Path(f"/etc/netns/lab-{machine}/wireguard/lab.key")
+    f.parent.mkdir(mode=0o700, exist_ok=True)
+    f.touch(mode=0o600)
+    f.write_text(private)
+    wg(machine, "set vpn0 private-key /etc/wireguard/lab.key")
+    f.unlink()
 
 
 def wait(ready, what: str, seconds: float = 10) -> None:
@@ -242,11 +251,7 @@ def wrong_networks() -> None:
 
 
 def wrong_key() -> None:
-    f = RUN / "new.key"
-    f.touch(mode=0o600)
-    f.write_text(sh("wg genkey").stdout)
-    wg("hub-gw", f"set vpn0 private-key {f}")
-    f.unlink()
+    use_key("hub-gw", sh("wg genkey").stdout)
 
 
 FAULTS = [
